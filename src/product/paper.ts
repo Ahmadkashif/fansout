@@ -1,0 +1,32 @@
+/** The report on paper: the same readings, curves and machine days as the page. */
+import { date, day, time } from "./clock.ts";
+import { daysRule, offLine, rounds, type Shown, type ShownRoom, STATEMENT } from "./report.ts";
+import { show } from "./store.ts";
+import { GABARITO, Paper } from "./sheet.ts";
+import { MACHINES, MATERIALS, WHY, WOOD } from "./words.ts";
+import { says, when } from "./when.ts";
+const { INK, SOFT, WET, WET_L, PLY, BAD } = GABARITO;
+const unit = (m: ShownRoom["spots"][number]["material"]) => (WOOD.includes(m) ? "%" : "");
+export async function reportPdf(number: number, x: Shown): Promise<Uint8Array<ArrayBuffer>> {
+  const d = await Paper.start(`Drying report ${number}`, `${x.firm.name}, drying report ${number}, ${date(x.made)}`), W = d.W, M = d.M, now = x.made.slice(0, 10);
+  d.p.drawRectangle({ x: 0, y: 784, width: 612, height: 8, color: PLY }); d.text(`Drying report ${number}: ${x.job.name}`, 0, 21, { bold: true }); d.y -= 4;
+  for (const [k, v] of [["Address", x.job.address], ["Water came", `${date(x.job.wet)}${x.job.cause ? `, ${x.job.cause}` : ""}`], ["Claim", [x.job.claim, x.job.insurer].filter(Boolean).join(", ")], ["For", x.job.adjuster], ["Company", [x.firm.name, x.firm.address, x.firm.phone, x.firm.email].filter(Boolean).join(", ")], ["Machine days", `${x.machineDays.toLocaleString("en-US")} so far, in ${x.rooms.length} ${x.rooms.length === 1 ? "room" : "rooms"}`]]) if (v) { d.put(k, 0, 10, { color: SOFT, width: 90 }); d.text(v, 96, 10.5); d.y -= 1; }
+  if (x.note) { d.y -= 6; for (const l of x.note.split(/\n+/)) d.text(l, 0, 10.5); }
+  for (const r of x.rooms) {
+    d.room(220); d.y -= 14; d.put(`${r.name}, ${show(r.length)} by ${show(r.width)} ft`, 0, 14, { bold: true }); d.y -= 16; const w = r.expect && when({ mid: utcish(r.expect.mid), low: utcish(r.expect.low), high: utcish(r.expect.high), doubt: r.expect.doubt }, "UTC", now);
+    d.text(r.dry ? `Signed off as dry by ${r.dry.by}, ${date(r.dry.at)}.${r.dry.note ? ` ${r.dry.note}` : ""}` : w ? `Not signed off yet. ${says(w, now)} A forecast, not a clearance.` : "Not signed off yet.", 0, 10.5); d.y -= 4;
+    const spots = r.spots.filter(s => s.readings.length), cw = (W - 24) / 3, H = 74;
+    for (let i = 0; i < spots.length; i += 3) { d.room(H + 46); const top = d.y; spots.slice(i, i + 3).forEach((s, k) => { const X0 = M + k * (cw + 12), rs = s.readings, t0 = Date.parse(`${rs[0].at}Z`), t1 = Math.max(Date.parse(`${rs.at(-1)!.at}Z`), t0 + 864e5), max = Math.max(s.goal, ...rs.map(q => q.v)) * 1.08, min = Math.min(s.dry, ...rs.map(q => q.v)) * 0.85, bottom = top - 26 - H, X = (a: string) => X0 + 6 + ((cw - 12) * (Date.parse(`${a}Z`) - t0)) / (t1 - t0), Y = (v: number) => bottom + (H * (v - min)) / (max - min); d.at(s.label, X0, top - 10, 10, { bold: true, width: cw }); d.at(`${MATERIALS[s.material]}, dry standard ${show(s.dry)}${unit(s.material)}, goal ${show(s.goal)}${unit(s.material)}`, X0, top - 21, 7.5, { color: SOFT, width: cw }); d.p.drawRectangle({ x: X0, y: bottom, width: cw, height: H, color: WET_L }); d.p.drawRectangle({ x: X0, y: bottom, width: cw, height: Math.max(0, Y(s.goal) - bottom), color: PLY });
+        rs.slice(1).forEach((q, j) => d.p.drawLine({ start: { x: X(rs[j].at), y: Y(rs[j].v) }, end: { x: X(q.at), y: Y(q.v) }, color: WET, thickness: 1.6 })); for (const q of rs) d.p.drawCircle({ x: X(q.at), y: Y(q.v), size: 2.4, color: WET }); const l = rs.at(-1)!; d.at(`${show(rs[0].v)} on ${day(rs[0].at)}, ${show(l.v)} on ${day(l.at)}`, X0, bottom - 11, 8, { width: cw }); }); d.y = top - H - 48; }
+    // every reading, five spots to a table
+    for (let i = 0; i < spots.length; i += 5) { const five = spots.slice(i, i + 5), times = rounds(five), col = (W - 110) / Math.max(3, five.length), head = () => { d.put("Taken", 0, 8.5, { color: SOFT }); five.forEach((s, k) => d.put(s.label, 110 + k * col, 8.5, { color: SOFT, width: col - 6 })); d.y -= 6; d.rule(); d.y -= 12; }; d.room(60); d.y -= 4; head(); for (const t of times) { if (d.room(16)) head(); d.put(`${day(t.at)}, ${time(t.at)}`, 0, 9); five.forEach((s, k) => { const q = t.v[k]; if (q !== null) d.put(`${show(q)}${unit(s.material)}`, 110 + k * col, 9, { bold: q <= s.goal, width: col - 6 }); }); d.y -= 13; } d.text("Bold: at or under the goal.", 0, 8, { color: SOFT }); d.y -= 4; }
+    for (const s of r.spots) { if (s.gone) d.text(`${s.label} is no longer measured: ${s.gone.replace(/, (\S+)$/, (_, z: string) => `, ${date(z)}`)}.`, 0, 9.5); else if (s.stalled && !r.dry) d.text(`${s.label} has stalled. ${s.stalled}`, 0, 9.5, { color: BAD, bold: true }); }
+    if (r.machines.length) { d.room(50); d.y -= 4; const cols = [0, 200, 300, 400], h = () => { [`Machine in ${r.name}`, "Set", "Removed", "Days"].forEach((t, i) => d.put(t, cols[i], 8.5, { color: SOFT, width: i ? 95 : 194 })); d.y -= 6; d.rule(); d.y -= 12; }; h(); for (const m of r.machines) { if (d.room(16)) h(); d.put(`${MACHINES[m.kind]}${m.label ? ` ${m.label}` : ""}`, 0, 9, { width: 194 }); d.put(day(m.from), cols[1], 9); d.put(m.to ? day(m.to) : "still there", cols[2], 9, { width: 95 }); d.put(`${m.days}${m.why ? `, ${WHY[m.why].toLowerCase()}` : ""}`, cols[3], 9, { width: W - 400 }); d.y -= 13; } }
+    if (r.off?.length) { d.y -= 4; for (const o of r.off) d.text(`Machines off: ${offLine(o)}`, 0, 9.5); }
+    if (r.air.length) { d.y -= 2; d.text(`Air in the room: ${r.air.slice(-8).map(a => `${day(a.at)} ${show(a.temp)} °F, ${show(a.rh)}%, ${a.gpp} grains`).join("; ")}.`, 0, 8.5, { color: SOFT }); }
+  }
+  if (x.days.length) { d.room(70); d.y -= 14; d.put("Why machines were there each day", 0, 14, { bold: true }); d.y -= 18; const h = () => { [["Day", 0], ["Machines", 90], ["Wettest spot beside them", 150], ["Read", 400], ["Goal", 460]].forEach(([t, a]) => d.put(t as string, a as number, 8.5, { color: SOFT, width: 240 })); d.y -= 6; d.rule(); d.y -= 12; }; h(); for (const q of x.days) { if (d.room(16)) h(); d.put(day(q.day), 0, 9, { width: 88 }); d.put(String(q.machines), 90, 9, { width: 50 }); d.put(q.spot ? `${q.room}, ${q.spot}` : "nothing measured yet", 150, 9, { width: 244 }); if (q.spot) { d.put(show(q.value), 400, 9, { bold: q.over > 0, width: 54 }); d.put(show(q.goal), 460, 9, { width: 56 }); } d.y -= 13; } d.text(daysRule, 0, 8.5, { color: SOFT }); }
+  d.room(60); d.y -= 10; d.rule(INK, 1); d.y -= 16; d.text(STATEMENT, 0, 9.5, { bold: true }); return d.done();
+}
+/** Report times are the firm's own clock already. */
+const utcish = (s: string | null) => s && `${s}:00.000Z`;

@@ -1,0 +1,19 @@
+The engine was frozen on 2027-01-01, before anyone opened the real drying curves.
+SHA-256 of src/engine/dry.ts: c17cfdba19ba2e183a9ee914d8969b339f681b68ae923d8bbde900ae71a0cab2
+
+Changed and frozen again on 2027-01-01, still before anyone opened the real curves.
+Why: on made-up spots with water still behind them, the first version seldom said that a spot might never reach its goal.
+What changed: the engine gives more weight to curves that level off over the goal; it says so beside the day when they are more than 15 in 100;
+and it can tell when a fall stops all at once, so that the app asks whether the machines were off. The plan below is the same.
+The first version's checksum: c987c88cb25bc4d1f00c6bc8299e61b80118dc047326db2d83d41e45824be4fd
+
+Real curves: "Wood Moisture Dataset and Algorithms for Wood-drying prediction", doi 10.17632/v8pndgcjxd.1, CC BY 4.0.
+142 curves of pine and eucalyptus samples weighed 13 times in a laboratory dryer. This is not a wet room with fans in it.
+
+How it will be scored, once, whatever comes out:
+- Every curve is forecast after its 3rd, 4th, 5th and 6th weighing while it is still over the goal.
+- Dry standard: the curve's last reading. Goal: the dry standard plus a tenth of the drop from the first to the last reading.
+- The real time is where a straight line between two weighings crosses the goal.
+- "The firm's other jobs" are the other curves of the same kind of wood. The curve itself never teaches its own forecast.
+- Compared with: the last drop continues, the average time of the other curves, and one fitted curve per sample.
+- Reported: average distance from the real time as a share of it, the share of times inside the 80% range, and curves wrongly called stalled.

@@ -1,0 +1,19 @@
+"use client";
+import { useState } from "react";
+import { answer, FIRST, hour, type Answer, type Tried } from "@/ui/answer";
+import { MATERIALS, WOOD, type Material } from "@/product/words";
+const n1 = (v: number) => String(Math.round(v * 10) / 10);
+/** A spot of the visitor's own: type readings, and the engine answers here in the browser. Nothing is sent. */
+export function TrySpot({ first }: { first: Answer }) {
+  const [t, setT] = useState(FIRST), [got, setGot] = useState(first), { m, dry, goal, v } = t, u = WOOD.includes(m) ? "%" : "", put = (c: Partial<Tried>) => { const n = { ...t, ...c }; setT(n); setGot(answer(n)); };
+  const D = Math.max(7, (got.end ?? 5) + 1), W = 720, H = 330, L = 50, B = 36, max = got.rs ? Math.max(got.g! * 1.3, ...got.rs.map(r => r.v)) * 1.05 : 40, X = (h: number) => L + ((W - L - 12) * h) / hour(D), Y = (y: number) => H - B - ((H - B - 10) * Math.max(0, y)) / max, last = got.rs?.at(-1), next = got.next ?? [], P = (l: [number, number][]) => l.map(([h, y]) => `${X(h).toFixed(1)} ${Y(y).toFixed(1)}`).join("L");
+  return <div className="tryit"><div className="put"><div className="pair"><p data-part="field"><label htmlFor="t-m">Material</label><select id="t-m" value={m} onChange={e => put({ m: e.target.value as Material })}>{Object.entries(MATERIALS).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></p><p data-part="field"><label htmlFor="t-d">Dry standard</label><input id="t-d" inputMode="decimal" value={dry} onChange={e => put({ dry: e.target.value })} /></p><p data-part="field"><label htmlFor="t-g">Goal</label><input id="t-g" inputMode="decimal" value={goal} onChange={e => put({ goal: e.target.value })} /></p></div>
+    <fieldset><legend>Your readings, one each morning</legend><div className="six">{v.map((x, i) => <p key={i} data-part="field"><label htmlFor={`t-${i}`}>{i ? `Day ${i}` : "Start"}</label><input id={`t-${i}`} inputMode="decimal" value={x} onChange={e => put({ v: v.map((y, k) => (k === i ? e.target.value : y)) })} /></p>)}</div></fieldset></div>
+    <div className="answer-now" role="status"><b>{got.say}</b>{got.more && <p>{got.more}</p>}</div>
+    {got.rs && <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Readings ${got.rs.map(r => n1(r.v)).join(", ")}, goal ${n1(got.g!)}${u}. ${got.say}`}><path className="under" d={`M${L} ${Y(got.g!)}H${W - 12}V${H - B}H${L}z`} />{last && next.length > 0 && <><path className="band" d={`M${P([[last.h, last.v], ...next.map(f => [f.h, f.high] as [number, number])])}L${P([...next].reverse().map(f => [f.h, f.low] as [number, number]))}Z`} /><path className="guess" d={`M${P([[last.h, last.v], ...next.map(f => [f.h, f.mid] as [number, number])])}`} /></>}<path className="line" d={`M${P(got.rs.map(r => [r.h, r.v]))}`} />{got.rs.map(r => <circle key={r.h} cx={X(r.h)} cy={Y(r.v)} r="7" />)}<text x={L - 8} y={Y(got.g!) + 6} textAnchor="end">{n1(got.g!)}</text>{Array.from({ length: D + 1 }, (_, i) => (D > 9 && i % 2 ? null : <text key={i} x={X(hour(i))} y={H - 10} textAnchor={i ? "middle" : "start"}>{i || "Start"}</text>))}</svg>}
+  </div>;
+}
+export function Fit({ plans }: { plans: { name: string; monthly: number; jobs: number }[] }) {
+  const [n, setN] = useState(5), jobs = Math.ceil(n * 4.3), p = plans.find(p => p.jobs >= jobs);
+  return <div className="fit"><label htmlFor="fit"><b>{n}</b> new {n === 1 ? "job" : "jobs"} a week</label><input id="fit" type="range" min={1} max={35} value={n} onChange={e => setN(+e.target.value)} style={{ "--now": `${(100 * (n - 1)) / 34}%` } as React.CSSProperties} aria-valuetext={`${n} jobs a week`} /><p role="status">{p ? <>That is about {jobs} in 30 days: <b>{p.name}</b>, ${p.monthly} a month, or ${(p.monthly / jobs).toFixed(2)} for each job.</> : <>That is about {jobs} in 30 days. Write to us and we&apos;ll find a price.</>}</p></div>;
+}
