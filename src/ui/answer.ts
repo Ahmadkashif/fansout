@@ -1,0 +1,12 @@
+import { DOUBT, forecast, lastDrop, learn, stalled, type Reading, type Spot } from "@/engine/dry";
+import type { Material } from "@/product/words";
+export const hour = (i: number) => (i === 0 ? 0 : i * 24 - 8);
+const num = (s: string) => (s.trim() ? Number(s.replace(",", ".").replace("%", "")) : NaN), prior = learn([]), count = (h: number) => Math.max(1, Math.ceil((h + 8) / 24 - 1e-9));
+export interface Tried { m: Material; dry: string; goal: string; v: string[] }
+export interface Answer { say: string; more?: string; rs?: Reading[]; g?: number; end?: number; next?: { h: number; mid: number; low: number; high: number }[] }
+export const FIRST: Tried = { m: "subfloor", dry: "9", goal: "13", v: ["34", "28.5", "23.9", "", "", ""] };
+/** What the engine says about a visitor's own numbers. Plain data, so the server can work out the first one. */
+export function answer({ m, dry, goal, v }: Tried): Answer {
+  const d = num(dry), g = num(goal), rs = v.flatMap((x, i) => { const y = num(x); return Number.isFinite(y) ? [{ h: hour(i), v: y }] : []; }); if (!(d >= 0) || !(g >= d)) return { say: "The goal is the dry standard or a little over it." }; if (!rs.length) return { say: "Type the first reading." }; const sp: Spot = { material: m, dry: d, goal: g, readings: rs }, last = rs.at(-1)!; if (rs.some(r => r.v < 0 || r.v > 1000)) return { say: "Readings go from 0 to 1,000." }; if (last.v <= g) return { rs, g, say: "At its goal.", more: "Now somebody measures every spot of the room and signs." }; const f = forecast(sp, prior(m)), far = last.h + 21 * 24, q = (h: number | null) => (h === null || h > far ? null : count(h)), mid = q(f.mid), low = q(f.low), high = q(f.high), drop = q(lastDrop(sp)), stuck = stalled(sp, f), not = f.never > DOUBT ? ", or it may not get there: look behind it" : "";
+    const end = Math.min(high ?? 12, 14), D = Math.max(7, end + 1), next = Array.from({ length: Math.max(1, Math.ceil((hour(D) - last.h) / 12)) }, (_, i) => { const h = Math.min(hour(D), last.h + (i + 1) * 12); return { h, ...f.at(h) }; }); return { rs, g, end, next, say: stuck ? "Stalled. Have a look at it." : mid === null ? `Probably more than three weeks${not}` : `Probably day ${mid}${not}`, more: `${low === null ? "It gives no first day." : high === null ? `Day ${low} at the earliest, and it may take more than three weeks.` : low === high ? "The range is that one day." : `Likely range: day ${low} to day ${high}.`} ${drop === null ? "The last drop alone gives no day." : `If the last drop just went on: day ${drop}.`}` };
+}

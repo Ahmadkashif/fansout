@@ -1,0 +1,13 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { product } from "@config";
+import { Fit } from "@/client/try";
+export const metadata: Metadata = { title: "Pricing", description: "Fansout costs $49, $99 or $199 a month, by the number of drying jobs you start. The first 30 days are free." };
+const Van = () => <svg viewBox="0 0 64 34" aria-hidden="true"><path className="body" d="M2 4h38v22H2zM42 10h11l9 9v7H42z" /><circle cx="13" cy="27" r="5.5" /><circle cx="50" cy="27" r="5.5" /></svg>, House = () => <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1L19 9H17V19H3V9H1z" /></svg>;
+export default function Page() {
+  return <><div className="wrap price-top"><h1>Priced by the jobs you start</h1><p className="lead">Every plan has all of it: forecasts, the round, machines, reports and the score.</p></div>
+    <div className="wrap streets">{product.plans.map((p, i) => <section key={p.id} aria-labelledby={p.id}><div className="plan-say"><h2 id={p.id}>{p.name}</h2><p className="amount">${p.monthly}<span> a month</span></p><p>Up to {p.limits.jobs} new jobs in any 30 days, and {p.limits.members} people</p><Link className={i === 1 ? "button" : "button plain"} href="/sign-up" prefetch={false}>Start with {p.name}</Link></div><div className="street" aria-hidden="true"><div className="vans">{Array.from({ length: [1, 3, 6][i] }, (_, k) => <Van key={k} />)}</div><div className="houses">{Array.from({ length: p.limits.jobs }, (_, k) => <House key={k} />)}</div></div></section>)}</div>
+    <p className="wrap hint">One house stands for one new job a month. You can have any number of vans.</p>
+    <section className="which" aria-labelledby="wh"><div className="wrap"><h2 id="wh">How many jobs do you start?</h2><Fit plans={product.plans.map(p => ({ name: p.name, monthly: p.monthly, jobs: p.limits.jobs }))} /></div></section>
+    <section className="wrap small-print" aria-labelledby="sm"><h2 id="sm">The rest</h2><dl><div><dt>The first 30 days</dt><dd>Free, with up to {product.trial.limits.jobs} new jobs and {product.trial.limits.members} people. No card. If you don&apos;t choose a plan, you can still read and download all of it.</dd></div><div><dt>Old jobs</dt><dd>Finished jobs that you paste from a log don&apos;t count.</dd></div><div><dt>A job that runs long</dt><dd>Counts once, on the day you start it.</dd></div><div><dt>More than {product.plans.at(-1)!.limits.jobs} jobs a month</dt><dd><Link href="/contact" prefetch={false}>Write to us</Link>.</dd></div><div><dt>Stopping</dt><dd>At the end of any month. Your data stays yours to export.</dd></div></dl></section></>;
+}
