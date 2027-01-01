@@ -36,7 +36,7 @@ function weigh(sp: Spot, p: Prior, t: Tune): Cell[] {
 }
 /** When the spot will read dry. If it isn't dry yet, only hours after the last reading count. */
 export function forecast(sp: Spot, p: Prior, t: Tune = START): Forecast {
-  const cells = weigh(sp, p, t), last = sp.readings.reduce((a, r) => (r.h > a.h ? r : a), sp.readings[0] ?? { h: 0, v: Infinity }), h0 = sp.readings.reduce((a, r) => Math.min(a, r.h), Infinity), wet = last.v > sp.goal, live = wet ? cells.map(c => ({ ...c, T: Math.max(c.T, last.h + 1) })) : cells; live.sort((a, b) => a.T - b.T);
+  const cells = weigh(sp, p, t), last = sp.readings.reduce((a, r) => (r.h >= a.h ? r : a), sp.readings[0] ?? { h: 0, v: Infinity }), h0 = sp.readings.reduce((a, r) => Math.min(a, r.h), Infinity), wet = last.v > sp.goal, live = wet ? cells.map(c => ({ ...c, T: Math.max(c.T, last.h + 1) })) : cells; live.sort((a, b) => a.T - b.T);
   const never = live.reduce((a, c) => a + (c.T === Infinity ? c.w : 0), 0), q = (x: number) => { let a = 0; for (const c of live) { a += c.w; if (a >= x) return c.T === Infinity ? null : c.T; } return null; };
   return { mid: q(0.5), low: q(0.1), high: q(0.9), never, by: h => live.reduce((a, c) => a + (c.T <= h ? c.w : 0), 0),
     at: h => { let m = 0, v = 0; for (const c of cells) { const g = c.s + (1 - c.s) * Math.exp(-((c.k * Math.max(0, h - h0)) ** c.n)); m += c.w * c.A * g; } for (const c of cells) { const g = c.s + (1 - c.s) * Math.exp(-((c.k * Math.max(0, h - h0)) ** c.n)); v += c.w * ((c.A * g - m) ** 2 + c.vA * g * g + c.r ** 2); } const sd = Math.sqrt(v); return { mid: sp.goal + m, low: Math.max(0, sp.goal + m - 1.28 * sd), high: sp.goal + m + 1.28 * sd }; } };
