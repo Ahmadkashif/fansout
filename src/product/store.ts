@@ -12,14 +12,14 @@ export { isWood, show, unit };
 
 export type Actor = { id: string; userName: string; data: Scoped; record: (action: string, subject?: string | null, before?: unknown, after?: unknown) => void };
 export type FirmRow = { id: string; timezone: string; address: string; phone: string; email: string; wood: number | null; other: number | null };
-export type JobRow = { id: string; name: string; address: string; cause: string; wet_on: string; claim: string; insurer: string; adjuster: string; adjuster_email: string; note: string; closed: number; imported: number; created_at: string };
-export type RoomRow = { id: string; job_id: string; seq: number; name: string; length: number; width: number; dry_at: string | null; dry_by: string | null; dry_note: string };
-export type SpotRow = { id: string; room_id: string; seq: number; label: string; material: Material; dry: number; goal: number; x: number; y: number; gone: string | null; gone_by: string | null; gone_at: string | null; rate_x: number | null; rate_v: number | null; took: number | null; last_at: string | null };
-export type ReadingRow = { id: string; spot_id: string; at: string; value: number; by_name: string; key: string };
-export type AirRow = { id: string; room_id: string; at: string; temp: number; rh: number; by_name: string; key: string };
-export type MachineRow = { id: string; room_id: string; kind: Kind; label: string; in_at: string; in_by: string; out_at: string | null; out_why: Why | null; out_note: string; out_by: string | null };
+export type JobRow = { id: string; name: string; address: string; cause: string; wet_on: string; claim: string; insurer: string; adjuster: string; adjuster_email: string; note: string; closed: number; imported: number; finished_at: string | null; created_at: string };
+export type RoomRow = { id: string; job_id: string; seq: number; name: string; length: number; width: number; dry_at: string | null; dry_by: string | null; dry_note: string; finished_at: string | null };
+export type SpotRow = { id: string; room_id: string; seq: number; label: string; material: Material; dry: number; goal: number; x: number; y: number; gone: string | null; gone_by: string | null; gone_at: string | null; rate_x: number | null; rate_v: number | null; took: number | null; last_at: string | null; finished_at: string | null };
+export type ReadingRow = { id: string; spot_id: string; at: string; value: number; by_name: string; key: string; finished_at: string | null };
+export type AirRow = { id: string; room_id: string; at: string; temp: number; rh: number; by_name: string; key: string; finished_at: string | null };
+export type MachineRow = { id: string; room_id: string; kind: Kind; label: string; in_at: string; in_by: string; out_at: string | null; out_why: Why | null; out_note: string; out_by: string | null; finished_at: string | null };
 export type SaidRow = { id: string; spot_id: string; on_day: string; at: string; n: number; mid: string | null; low: string | null; high: string | null; stalled: number; drop_: string | null; usual: string | null; later: number; never: number; ask: number };
-export type OffRow = { id: string; room_id: string; from_at: string; to_at: string; note: string; by_name: string };
+export type OffRow = { id: string; room_id: string; from_at: string; to_at: string; note: string; by_name: string; finished_at: string | null };
 export type ReportRow = { id: string; job_id: string; number: number; state: "open" | "replaced" | "withdrawn"; shown: string; made_by: string; sent_to: string | null; sent_at: string | null; created_at: string };
 export type QuestionRow = { id: string; report_id: string; name: string; text: string; reply: string | null; reply_by: string | null; reply_at: string | null; created_at: string };
 
@@ -91,8 +91,10 @@ export function missing(r: OneRoom, zone: string): string[] {
   const now = today(zone), live = r.spots.filter(counts); if (!live.length) return ["This room has no spots. Mark at least one and measure it."];
   return live.flatMap(s => !s.last ? [`${s.row.label} was never measured.`] : s.last.value > s.row.goal ? [`${s.row.label} reads ${show(s.last.value)}, over its goal of ${show(s.row.goal)}.`] : local(s.last.at, zone).slice(0, 10) !== now ? [`${s.row.label} was not measured today.`] : []);
 }
+/** What the history keeps of a sign-off that is taken back. */
+export const signature = (r: RoomRow) => ({ dry_by: r.dry_by, dry_at: r.dry_at, ...(r.dry_note && { dry_note: r.dry_note }) });
 /** A signed room with a reading over the goal is not dry. Its sign-off is taken back, and the history says so. */
 export function recheck(ws: Actor, ids: Iterable<string>) {
-  for (const id of new Set(ids)) { const r = roomIn(ws.data, id); if (!r.row.dry_at) continue; const wet = r.spots.filter(s => counts(s) && !atGoal(s)); if (!wet.length) continue; ws.data.update("room", id, { dry_at: null, dry_by: null, dry_note: "" }); ws.record("room.reopened", r.row.name, undefined, `${wet[0].row.label} is over its goal`); }
+  for (const id of new Set(ids)) { const r = roomIn(ws.data, id); if (!r.row.dry_at) continue; const wet = r.spots.filter(s => counts(s) && !atGoal(s)); if (!wet.length) continue; ws.data.update("room", id, { dry_at: null, dry_by: null, dry_note: "" }); ws.record("room.reopened", r.row.name, signature(r.row), `${wet[0].row.label} is over its goal`); }
 }
 export function checkTime(at: string, job: JobRow) { if (Date.parse(at) > Date.parse(nowIso()) + 15 * 60_000) throw new Oops(400, "That time has not come yet."); if (at.slice(0, 10) < job.wet_on && Date.parse(at) < Date.parse(`${job.wet_on}T00:00:00Z`) - 24 * HOUR) throw new Oops(400, "That is before the water came."); }
