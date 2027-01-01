@@ -10,7 +10,7 @@ type Rate = { id: string; room: string; job: string; material: string; x: number
 /** What every measured spot of the firm teaches. The latest 3,000 are plenty. */
 const taught = (ws: string) => db().prepare("select s.id, s.room_id room, r.job_id job, s.material, s.rate_x x, s.rate_v v, s.last_at last, s.took from spot s join room r on r.id = s.room_id where s.workspace_id = ? and s.rate_x is not null order by s.last_at desc limit 3000").all(ws) as Rate[];
 /** Drying hours from the first reading until the line between two readings met the goal for good. */
-export function crossed(s: OneSpot): number | null { const e = engineSpot(s), t = dryAt(e); if (t === null) return null; const i = e.readings.findIndex(r => r.h === t); if (i <= 0) return null; const a = e.readings[i - 1], b = e.readings[i]; return a.v <= e.goal ? b.h : a.h + ((a.v - e.goal) / (a.v - b.v)) * (b.h - a.h); }
+export function crossed(s: OneSpot): number | null { const e = engineSpot(s), t = dryAt(e); if (t === null) return null; const i = e.readings.findIndex(r => r.h === t && r.v <= e.goal); if (i <= 0) return null; const a = e.readings[i - 1], b = e.readings[i]; return a.v <= e.goal ? b.h : a.h + ((a.v - e.goal) / (a.v - b.v)) * (b.h - a.h); }
 /** The moment on the clock for a number of drying hours. */
 const iso = (t0: string, h: number | null, off: Span[]) => (h === null || h > 24 * 3650 ? null : new Date(clock(Date.parse(t0), h, off)).toISOString());
 
